@@ -1,0 +1,39 @@
+Bootstrap: docker
+From: pytorch/pytorch:2.7.1-cuda12.6-cudnn9-runtime
+
+%labels
+    org.opencontainers.image.title "SMaaS Dynamics TI-DeepONet"
+    org.opencontainers.image.source "local benchmark implementation"
+
+%files
+    requirements.txt /opt/smaas/requirements.txt
+    dynamics.py /opt/smaas/dynamics.py
+    model.py /opt/smaas/model.py
+    mpi_sweep.py /opt/smaas/mpi_sweep.py
+    native_bindings.py /opt/smaas/native_bindings.py
+    slurm_job.py /opt/smaas/slurm_job.py
+    run.py /opt/smaas/run.py
+    native/rk4.cpp /opt/smaas/native/rk4.cpp
+    native/rotor_thermal.f90 /opt/smaas/native/rotor_thermal.f90
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends build-essential g++ gfortran libopenmpi-dev openmpi-bin
+    python -m pip install --no-cache-dir -r /opt/smaas/requirements.txt
+    g++ -O3 -fPIC -shared /opt/smaas/native/rk4.cpp -o /opt/smaas/native/librk4.so
+    gfortran -O3 -fPIC -shared /opt/smaas/native/rotor_thermal.f90 -o /opt/smaas/native/librotor_thermal.so
+    rm -rf /var/lib/apt/lists/*
+    useradd --uid 10001 --create-home smaas
+    mkdir -p /results
+    chown -R 10001:10001 /opt/smaas /results
+
+%environment
+    export PYTHONUNBUFFERED=1
+    export PYTHONDONTWRITEBYTECODE=1
+    export SMAAS_NATIVE_RK4=/opt/smaas/native/librk4.so
+    export SMAAS_NATIVE_FORTRAN=/opt/smaas/native/librotor_thermal.so
+    export PYTHONPATH=/opt/smaas
+
+%runscript
+    exec python3 /opt/smaas/run.py "$@"
