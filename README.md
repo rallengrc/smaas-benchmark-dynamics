@@ -82,6 +82,44 @@ non-root benchmark process on the cluster. Site paths and partition names in
 `slurm/job.sbatch` are intentional template values that must be changed for the
 target scheduler.
 
+## 🐳 Single-process CPU container
+
+Build from this repository directory and run the actual trajectory generation
+and training on the CPU:
+
+```bash
+docker build -t smaas-dynamics:cpu-local .
+docker run --rm --cpus=1 --memory=2g \
+  smaas-dynamics:cpu-local --smoke-test --device cpu --work-dir /results
+```
+
+The image runs as UID/GID 10001 and includes a writable `/results` and home
+directory. Container-local results disappear on removal; mount persistent
+storage at `/results` and ensure it is writable by UID 10001 to retain the JSON
+report and checkpoints. Supplying arguments replaces the default arguments, so
+include `--device cpu --work-dir /results` explicitly when overriding them.
+This CPU image does not build the optional native libraries or provide an MPI
+runtime; run it as a single process. It is not a GPU production image.
+
+If the build container cannot verify the PyTorch package server's TLS chain,
+an official PyTorch 2.7.1 CPU wheel for CPython 3.11 and Linux x86-64 can be
+downloaded with a separately trusted HTTPS client. Verify its SHA-256 against
+the [official index](https://download.pytorch.org/whl/cpu/torch/) before use.
+Place `torch-2.7.1+cpu-cp311-cp311-manylinux_2_28_x86_64.whl` in a dedicated
+directory and provide it as a BuildKit named context without copying the wheel
+into the image:
+
+```bash
+docker build --build-context cpu_wheel=/path/to/wheel-directory \
+  -t smaas-dynamics:cpu-local .
+```
+
+The Dockerfile also checks that wheel against its pinned SHA-256. Other
+dependencies are still installed from the configured Python package index with
+TLS verification enabled. This option does not change the system trust store.
+The base is the public `python:3.11-slim-bookworm` image, not a local workload
+image; the base tag can resolve to a different digest on a later build.
+
 ## 🧪 Data Path A — Seeded Adaptive ODE Cases
 
 This is the reproducible default and must remain available. `generate_dataset()`

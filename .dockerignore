@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!requirements.txt
+!dynamics.py
+!model.py
+!mpi_sweep.py
+!native_bindings.py
+!slurm_job.py
+!run.py
